@@ -4,26 +4,20 @@ using static CsharpBackend.Controllers.AccountController;
 
 namespace CsharpBackend.Repository
 {
-    public interface IImageRepository : IDisposable
+    public interface IImageRepository
     {
         // Images
         Task<ActionResult<IEnumerable<CoreSampleImage>>> GetImagesList();
         Task<CoreSampleImage?> GetImage(int id);
         Task CreateImage(CoreSampleImage image);
-        void UpdateImage(CoreSampleImage image);
-        Task DeleteImage(int id);
+        void DeleteImage(CoreSampleImage image);
         Task Save();
         Task<ActionResult<IEnumerable<CoreSampleImage>>> GetCoreSampleImageFromField(int fieldId);
         Task<ActionResult<IEnumerable<CoreSampleImage>>> GetCoreSampleImageWithMask();
         Task<ActionResult<IEnumerable<CoreSampleImage>>> GetCoreSampleImageWithoutMask();
-        bool CoreSampleImageExists(int id);
-        Task AddPorosityInfo(IEnumerable<PoreInfo> poresInfo);
+        void AddPorosityInfo(IEnumerable<PoreInfo> poresInfo);
         void DeletePorosityInfo(IEnumerable<PoreInfo> poresInfo);
-        Task<IEnumerable<PoreInfo>> GetImagePoresInfo(int id);
-
-        // Images info
-        void UpdateInfo(ImageInfo info);
-        void UpdateInfo(CoreSampleImage coreSampleImage);
+        Task<List<PoreInfo>> GetImagePoresInfo(int id);
 
         // Users
         Task<User?> GetUser(LoginData ld);

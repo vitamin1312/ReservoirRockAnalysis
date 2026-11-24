@@ -21,7 +21,7 @@ namespace CsharpBackend.Utils
             {
                 if (pore.Index == 0) continue;
 
-                var classMask = binaryMaskByIndex(mask, pore.Index);
+                using var classMask = binaryMaskByIndex(mask, pore.Index);
 
                 using Mat labels = new ();
                 using Mat stats = new ();
@@ -67,10 +67,10 @@ namespace CsharpBackend.Utils
 
                     if (contours.Size == 0) continue;
 
-                    VectorOfPoint contour = contours[0];
+                    using VectorOfPoint contour = contours[0];
                     double perimeter = CvInvoke.ArcLength(contour, true);
 
-                    VectorOfPoint convexHull = new ();
+                    using VectorOfPoint convexHull = new();
                     CvInvoke.ConvexHull(contour, convexHull);
 
                     var circle = CvInvoke.MinEnclosingCircle(contour);
@@ -134,9 +134,9 @@ namespace CsharpBackend.Utils
 
         private static Mat binaryMaskByIndex(Mat mask, int index)
         {
+            using var value = new ScalarArray(new MCvScalar(index));
             Mat result = new Mat();
-            CvInvoke.InRange(mask, new ScalarArray(new MCvScalar(index)),
-                             new ScalarArray(new MCvScalar(index)), result);
+            CvInvoke.InRange(mask, value, value, result);
             return result;
         }
 

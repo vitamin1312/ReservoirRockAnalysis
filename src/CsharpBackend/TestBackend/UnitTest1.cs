@@ -1,7 +1,7 @@
 ﻿using CsharpBackend.Models;
 using Emgu.CV;
 using CsharpBackend.NeuralNetwork;
-using Emgu.CV.CvEnum;
+using Microsoft.Extensions.Logging.Abstractions;
 using CsharpBackend.Utils;
 using CsharpBackend.Config;
 using Microsoft.Extensions.Configuration;
@@ -12,7 +12,7 @@ namespace TestBackend
     public class UnitTest1
     {
         [Fact]
-        public async void Test1()
+        public async Task Test1()
         {
             var config = new ConfigurationBuilder()
                 .AddJsonFile("appsettings.json")
@@ -34,47 +34,44 @@ namespace TestBackend
                 throw new InvalidOperationException("Error while loading metadata (pore colors and pore classes)");
 
             // инициализируем
-            DataConverter.Init(poreClasses, poreColors);
             PorosityConverter.Init(poreClasses, poreColors);
-            int size = (int)(1024);
-            var neuralNetwork = new NeuralNetwork(
+            const int size = 1024;
+            using var neuralNetwork = new NeuralNetwork(
                 @"C:\Users\Viktor\Documents\IT\ReservoirRockAnalysis\resources\unetppforcsharp.onnx",
-                size
+                size,
+                NullLogger<NeuralNetwork>.Instance
             );
             var coreSampleImage = new CoreSampleImage()
             {
+                Id = 1,
                 PathToImage = @"C:\Users\Viktor\Documents\IT\ReservoirRockAnalysis\data\Images\Sihor\images\318261_2.png"
             };
 
-            var image = DataConverter.GetImageMat(coreSampleImage.PathToImage);
-
-            //image = NeuralNetwork.ResizeImage(image, 400, 200, 3);
-
-            var inputImage = await NeuralNetwork.ImagePreprocessing(image);
-            var mask = await NeuralNetwork.ProcessImageWithNN(inputImage);
-            var maskResized = DataConverter.ResizeImage(mask, image.Cols, image.Rows, 1);
+            using var image = DataConverter.GetImageMat(coreSampleImage.PathToImage)
+                ?? throw new FileNotFoundException("GUI test input image was not found.", coreSampleImage.PathToImage);
+            using var resizedImage = DataConverter.ResizeImage(image, size, size, 3);
+            using var inputImage = await neuralNetwork.ImagePreprocessing(resizedImage);
+            using var mask = await neuralNetwork.ProcessImageWithNN(inputImage);
 
             var pathToImage = @"C:\Users\Viktor\Documents\IT\ReservoirRockAnalysis\wwwroot\ImageFiles\image.png";
             var pathToMask = @"C:\Users\Viktor\Documents\IT\ReservoirRockAnalysis\wwwroot\ImageFiles\mask.png";
 
-            image = DataConverter.ResizeImage(image, 1024, 1024, 3);
-            maskResized = DataConverter.ResizeImage(mask, 1024, 1024, 1);
+            resizedImage.Save(pathToImage);
+            mask.Save(pathToMask);
 
-            image.Save(pathToImage);
-            maskResized.Save(pathToMask);
+            using var Image = DataConverter.GetImageMat(pathToImage);
+            using var Mask = DataConverter.GetMaskMat(pathToMask);
+            using var MaskImage = DataConverter.GetMaskImageMat(pathToMask);
+            using var ImageWithMask = DataConverter.GetImageWithMaskMat(pathToImage, pathToMask);
+            if (Image == null || Mask == null || MaskImage == null || ImageWithMask == null)
+                throw new InvalidOperationException($"Could not reopen the GUI test output: {pathToImage}, {pathToMask}");
 
-            coreSampleImage.PathToImage = pathToImage;
-            coreSampleImage.PathToMask = pathToMask;
+            _ = PorosityAnalyzer.CalculatePorosityInfo(Mask, 1, coreSampleImage.Id);
 
-            var Image = DataConverter.GetImageMat(coreSampleImage.PathToImage);
-            var Mask = DataConverter.GetMaskMat(coreSampleImage.PathToMask);
-            var MaskImage = DataConverter.GetMaskImageMat(coreSampleImage.PathToMask);
-            var ImageWithMask = DataConverter.GetImageWithMaskMat(coreSampleImage.PathToImage, coreSampleImage.PathToMask);
-
-            var poresInfo = PorosityAnalyzer.CalculatePorosityInfo(Mask, 1);
-
+            using var highlightedMask = Mask * 255;
+            using var scaledMask = highlightedMask / 5;
             CvInvoke.Imshow("image", Image);
-            CvInvoke.Imshow("mask", Mask * 255 / 5);
+            CvInvoke.Imshow("mask", scaledMask);
             CvInvoke.Imshow("maskImage", MaskImage);
             CvInvoke.Imshow("ImageWithMask", ImageWithMask);
             CvInvoke.WaitKey(0);

@@ -1,38 +1,60 @@
-﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.EntityFrameworkCore.Metadata.Internal;
+﻿using System.Security.Cryptography;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 
 namespace CsharpBackend.Models
 {
-    public class AuthOptions
+    public sealed class AuthOptions
     {
-        public static string Issuer => "I";
-        public static string Audience => "APIclients";
-        public static int Lifetime => 24;
-        public static SecurityKey SigningKey => new SymmetricSecurityKey(Encoding.ASCII.GetBytes("superSecretKeyMustBeVeryVeryLoooooong"));
+        internal const string Issuer = "I";
+        internal const string Audience = "APIclients";
+        private const int KeyLength = 32;
 
-        internal static object GenerateToken(bool is_admin = false)
+        private AuthOptions(byte[] key) => SigningKey = new SymmetricSecurityKey(key);
+
+        internal SecurityKey SigningKey { get; }
+
+        internal static AuthOptions Load(string dataDirectory)
+        {
+            var path = Path.Combine(dataDirectory, "jwt.key");
+            if (File.Exists(path))
+            {
+                var existing = File.ReadAllBytes(path);
+                if (existing.Length != KeyLength)
+                    throw new InvalidDataException($"JWT key must be {KeyLength} bytes: {path}");
+                return new AuthOptions(existing);
+            }
+
+            var key = RandomNumberGenerator.GetBytes(KeyLength);
+            var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllBytes(temporary, key);
+                File.Move(temporary, path);
+            }
+            finally
+            {
+                File.Delete(temporary);
+            }
+            return new AuthOptions(key);
+        }
+
+        internal object GenerateToken(bool isAdmin)
         {
             var now = DateTime.UtcNow;
-            var claims = new List<Claim>
-                {
-                    new Claim(ClaimsIdentity.DefaultNameClaimType, "user"),
-                    new Claim(ClaimsIdentity.DefaultRoleClaimType, is_admin?"admin":"guest")
-                };
-            ClaimsIdentity identity =
-            new ClaimsIdentity(claims, "Token", ClaimsIdentity.DefaultNameClaimType,
-                ClaimsIdentity.DefaultRoleClaimType);
-            // создаем JWT-токен
+            Claim[] claims =
+            [
+                new(ClaimsIdentity.DefaultNameClaimType, "user"),
+                new(ClaimsIdentity.DefaultRoleClaimType, isAdmin ? "admin" : "guest")
+            ];
             var jwt = new JwtSecurityToken(
-                    issuer: Issuer,
-                    audience: Audience,
-                    notBefore: now,
-                    expires: now.AddHours(Lifetime),
-                    claims: identity.Claims,
-                    signingCredentials: new SigningCredentials(SigningKey, SecurityAlgorithms.HmacSha256)); ;
+                issuer: Issuer,
+                audience: Audience,
+                notBefore: now,
+                expires: now.AddHours(24),
+                claims: claims,
+                signingCredentials: new SigningCredentials(SigningKey, SecurityAlgorithms.HmacSha256));
             var encodedJwt = new JwtSecurityTokenHandler().WriteToken(jwt);
             return new { token = encodedJwt };
         }

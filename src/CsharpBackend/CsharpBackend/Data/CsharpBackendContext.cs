@@ -1,7 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using CsharpBackend.Models;
 using CsharpBackend.Models.DTO;
-using System.Reflection.Metadata;
+using System.Security.Cryptography;
 
 namespace CsharpBackend.Data
 {
@@ -22,8 +22,15 @@ namespace CsharpBackend.Data
         {
             base.OnModelCreating(modelBuilder);
 
-            modelBuilder.Ignore<AuthOptions>();
             modelBuilder.Ignore<ImageInfoDTO>();
+
+            // EnsureCreated inserts this only when it creates the schema.
+            modelBuilder.Entity<User>().HasData(new User
+            {
+                Id = 1,
+                Login = "user",
+                Password = Convert.ToHexStringLower(MD5.HashData("user"u8))
+            });
 
             modelBuilder.Entity<Field>()
                 .HasMany(f => f.FieldImages)

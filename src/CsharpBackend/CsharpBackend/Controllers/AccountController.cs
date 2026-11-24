@@ -13,10 +13,12 @@ namespace CsharpBackend.Controllers
     public class AccountController : ControllerBase
     {
         private readonly IImageRepository repository;
+        private readonly AuthOptions auth;
 
-        public AccountController(IImageRepository context)
+        public AccountController(IImageRepository context, AuthOptions auth)
         {
             repository = context;
+            this.auth = auth;
         }
 
         public struct LoginData
@@ -31,11 +33,8 @@ namespace CsharpBackend.Controllers
         {
             var user = await repository.GetUser(ld);
             if (user == null)
-            {
-                Response.StatusCode = 401;
-                return new { message = "wrong login/password" };
-            }
-            return AuthOptions.GenerateToken(user.IsAdmin);
+                return Unauthorized(new { message = "wrong login/password" });
+            return auth.GenerateToken(user.IsAdmin);
         }
 
 

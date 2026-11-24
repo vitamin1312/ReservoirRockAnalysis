@@ -1,5 +1,6 @@
 ﻿using CsharpBackend.Models.DTO;
 using System.ComponentModel.DataAnnotations;
+using System.Globalization;
 
 namespace CsharpBackend.Models
 {
@@ -11,7 +12,7 @@ namespace CsharpBackend.Models
         public string? Description { get; set; }
 
         [DataType(DataType.DateTime)]
-        public DateTime UploadDate { get; set; }
+        public DateTime UploadDate { get; set; } = DateTime.Now;
 
         [DataType(DataType.Date)]
         public DateOnly? CreationDate { get; set; }
@@ -19,25 +20,18 @@ namespace CsharpBackend.Models
         public int? FieldId { get; set; }
         public Field? Field { get; set; }
 
-        public ImageInfo() {
-            UploadDate = DateTime.Now;
-        }
-
         public double pixelLengthRatio { get; set; }
 
-        public ImageInfo(ImageInfoDTO dto)
-        {
-            if (!double.TryParse(dto.pixelLengthRatio.Replace('.', ','), out double result))
-            {
-                if (result <= 0)
-                    throw new Exception("pixelLengthRatio must be greater than zero");
-            }
+        internal static bool TryParsePixelLengthRatio(string? value, out double ratio) =>
+            double.TryParse(value?.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out ratio)
+            && double.IsFinite(ratio) && ratio > 0;
 
-            pixelLengthRatio = result;
-            Name = (dto.Name != null) ? dto.Name : $"Image{Id}";
+        internal void Apply(ImageInfoDTO dto, double ratio)
+        {
+            pixelLengthRatio = ratio;
+            Name = dto.Name ?? $"Image{Id}";
             Description = dto.Description;
             CreationDate = dto.CreationDate;
-            UploadDate = DateTime.Now;
             FieldId = dto.FieldId;
         }
     }

@@ -1,6 +1,4 @@
-﻿using System.Security.Cryptography;
-using System.Text;
-using CsharpBackend.Utils;
+﻿using System.Text.Json.Serialization;
 
 namespace CsharpBackend.Models
 {
@@ -8,21 +6,12 @@ namespace CsharpBackend.Models
     {
 
         public int Id { get; set; }
-        public string Login { get; set; }
+        public string Login { get; set; } = "";
 
-        private byte[] password;
-
-        public string Password
-        {
-            get
-            {
-                return Hasher.HashPassword(password);
-            }
-            set { password = Encoding.UTF8.GetBytes(value); }
-        }
+        // The existing client sends a lowercase MD5 digest, not plaintext.
+        [JsonIgnore]
+        public string Password { get; set; } = "";
 
         public bool IsAdmin => Login == "admin";
-
-        public bool CheckPassword(string password) => password == Password;
     }
 }

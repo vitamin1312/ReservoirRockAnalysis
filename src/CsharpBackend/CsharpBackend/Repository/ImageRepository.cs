@@ -1,7 +1,5 @@
 ﻿using CsharpBackend.Data;
 using CsharpBackend.Models;
-using CsharpBackend.Utils;
-using DocumentFormat.OpenXml.EMMA;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using static CsharpBackend.Controllers.AccountController;
@@ -10,32 +8,11 @@ namespace CsharpBackend.Repository
 {
     public class ImageRepository: IImageRepository
     {
-        private CsharpBackendContext db;
+        private readonly CsharpBackendContext db;
 
-        private bool disposed = false;
-
-        public ImageRepository(CsharpBackendContext _context)
+        public ImageRepository(CsharpBackendContext context)
         {
-            _context.Database.EnsureCreated();
-            this.db = _context;
-        }
-
-        public virtual void Dispose(bool disposing)
-        {
-            if (!this.disposed)
-            {
-                if (disposing)
-                {
-                    db.Dispose();
-                }
-            }
-            this.disposed = true;
-        }
-
-        public void Dispose()
-        {
-            Dispose(true);
-            GC.SuppressFinalize(this);
+            db = context;
         }
 
         public async Task<ActionResult<IEnumerable<CoreSampleImage>>> GetImagesList()
@@ -55,55 +32,26 @@ namespace CsharpBackend.Repository
             await db.CoreSampleImage.AddAsync(image);
         }
 
-        public async Task AddPorosityInfo(IEnumerable<PoreInfo> poresInfo)
-        {
-            if (!poresInfo.Any()) return;
-            await db.PoreInfo.AddRangeAsync(poresInfo);
-        }
+        public void AddPorosityInfo(IEnumerable<PoreInfo> poresInfo) => db.PoreInfo.AddRange(poresInfo);
 
-        public void DeletePorosityInfo(IEnumerable<PoreInfo> poresInfo)
-        {
-            if (!poresInfo.Any()) return;
-            db.PoreInfo.RemoveRange(poresInfo);
-        }
+        public void DeletePorosityInfo(IEnumerable<PoreInfo> poresInfo) => db.PoreInfo.RemoveRange(poresInfo);
 
-        public async Task<IEnumerable<PoreInfo>> GetImagePoresInfo(int id)
+        public async Task<List<PoreInfo>> GetImagePoresInfo(int id)
         {
             return await db.PoreInfo
                 .Where(p => p.CoreSampleImageId == id)
                 .ToListAsync();
         }
 
-        public void UpdateImage(CoreSampleImage image)
+        public void DeleteImage(CoreSampleImage image)
         {
-            db.Entry(image).State = EntityState.Modified;
-        }
-
-        public async Task DeleteImage(int id)
-        {
-            var image = await db.CoreSampleImage.FindAsync(id);
-
-            if (image != null)
-            {
-                if (image.ImageInfo != null)
-                {
-                    var info = image.ImageInfo;
-                    db.ImageInfo.Remove(info);
-                }
-
-                image.DeleteItemFiles();
-                db.CoreSampleImage.Remove(image);
-            }  
+            db.CoreSampleImage.Remove(image);
+            db.ImageInfo.Remove(image.ImageInfo);
         }
 
         public bool FieldExists(int id)
         {
             return db.Field.Any(f => f.Id == id);
-        }
-
-        public bool CoreSampleImageExists(int id)
-        {
-            return db.CoreSampleImage.Any(i => i.Id == id);
         }
 
         public async Task Save()
@@ -133,23 +81,6 @@ namespace CsharpBackend.Repository
                 .Include(image => image.ImageInfo)
                 .Where(image => image.PathToMask == null)
                 .ToListAsync();
-        }
-
-        public void UpdateInfo(ImageInfo info)
-        {
-            db.Entry(info).State = EntityState.Modified;
-        }
-
-        public void UpdateInfo(CoreSampleImage coreSampleImage)
-        {
-            db.Entry(coreSampleImage).State = EntityState.Modified;
-        }
-
-        public async Task DeleteInfo(int id)
-        {
-            var info = await db.ImageInfo.FindAsync(id);
-            if (info != null)
-                db.ImageInfo.Remove(info);
         }
 
         public async Task<User?> GetUser(LoginData ld)
@@ -182,6 +113,7 @@ namespace CsharpBackend.Repository
         public async Task DeleteField(int id)
         {
             var field = await db.Field.FindAsync(id);
+            // A field groups images but does not own them; the FK sets FieldId to null.
             if (field != null)
                 db.Field.Remove(field);
         }
